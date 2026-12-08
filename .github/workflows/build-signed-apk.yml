@@ -16,12 +16,7 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
-      - name: Build unsigned release APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --stacktrace
-
-      - name: Sign release APK
+      - name: Build and sign FOSS release APK
         env:
           SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -29,20 +24,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$SIGNING_KEY" | base64 -d > /tmp/release.jks
+          chmod +x gradlew
+          ./gradlew assembleFossRelease \
+            -Pandroid.injected.signing.store.file=/tmp/release.jks \
+            -Pandroid.injected.signing.store.password="$KEY_STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          rm -f /tmp/release.jks
+
+      - name: Verify APK signature and rename
+        run: |
           BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
-          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          "$BUILD_TOOLS_DIR/zipalign" -f 4 "$UNSIGNED_APK" /tmp/aligned.apk
-          "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks /tmp/release.jks \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEY_STORE_PASSWORD \
-            --key-pass env:KEY_PASSWORD \
-            --out app/build/outputs/apk/release/mq-health-sync-signed.apk \
-            /tmp/aligned.apk
-          rm -f /tmp/release.jks /tmp/aligned.apk
+          APK_PATH=$(find app/build/outputs/apk/foss/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS_DIR/apksigner" verify "$APK_PATH"
+          cp "$APK_PATH" app/build/outputs/apk/foss/release/mq-health-sync-signed.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v5
         with:
           name: mq-health-sync-signed-apk
-          path: app/build/outputs/apk/release/mq-health-sync-signed.apk
+          path: app/build/outputs/apk/foss/release/mq-health-sync-signed.apk
