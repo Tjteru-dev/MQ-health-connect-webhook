@@ -16,7 +16,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.hcwebhook.app"
+        applicationId = "com.tjteru.mqhealthconnect"
         minSdk = 26
         targetSdk = 36
         versionCode = appVersionCode
