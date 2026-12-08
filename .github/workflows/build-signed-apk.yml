@@ -23,7 +23,10 @@ jobs:
           KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$SIGNING_KEY" | base64 -d > /tmp/release.jks
+          printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 -d > /tmp/release.jks
+          ls -lh /tmp/release.jks
+          keytool -list -keystore /tmp/release.jks -storepass "$KEY_STORE_PASSWORD"
+          keytool -list -keystore /tmp/release.jks -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS"
           chmod +x gradlew
           ./gradlew assembleFossRelease \
             -Pandroid.injected.signing.store.file=/tmp/release.jks \
